@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta name="description" content="證券技術分析學習課程交易日誌：用 R multiple 同固定比例倉位記錄每筆交易，追蹤勝率、平均 R 同遵守規則率。">
+  <title>交易日誌 · 證券技術分析 學習課程</title>
+  <link rel="stylesheet" href="assets/course.css">
+</head>
+<body data-page="journal">
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="index.html" aria-label="課程首頁">
+        <span class="brand-mark">STA</span>
+        <span class="brand-text"><strong>證券技術分析</strong><small>學習課程 · Trading Journal</small></span>
+      </a>
+      <nav class="topnav" aria-label="主選單">
+        <a href="index.html">學習地圖</a>
+        <a href="plan.html">13 週計劃</a>
+        <a href="journal.html" class="active">交易日誌</a>
+        <a href="library.html">課程設計</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page">
+    <div class="wrap">
+      <section class="hero" style="grid-template-columns:1fr">
+        <div>
+          <p class="eyebrow">TRADING JOURNAL</p>
+          <h1 style="font-size:clamp(1.8rem,7vw,2.5rem)">用 <em>%R</em> 記錄，<br>計清楚倉位。</h1>
+          <p class="hero-lead">每筆交易用 %R（淨損益 ÷ 初始風險）記錄，並可填賬戶資金同每筆風險 %，自動計建議股數（賬戶 × 風險% ÷ 每單位風險）。日誌只儲存在你部手機嘅瀏覽器，唔會上傳。</p>
+        </div>
+      </section>
+
+      <div class="journal-stats" id="journal-stats" aria-live="polite"></div>
+
+      <section class="section" style="padding-top:6px">
+        <div class="section-head">
+          <div><p class="eyebrow">NEW ENTRY</p><h2>新增交易紀錄</h2></div>
+        </div>
+        <form class="journal-form" id="journal-form" autocomplete="off">
+          <div class="form-row">
+            <div class="field"><label for="j-date">日期</label><input id="j-date" name="date" type="date" required></div>
+            <div class="field"><label for="j-symbol">代號</label><input id="j-symbol" name="symbol" type="text" placeholder="例如 TSLA" autocapitalize="characters" required></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label for="j-side">方向</label><select id="j-side" name="side"><option value="long">Long</option><option value="short">Short</option></select></div>
+            <div class="field"><label for="j-grade">機會等級</label><select id="j-grade" name="grade"><option value="">未分級</option><option value="A">A 級</option><option value="B">B 級</option><option value="C">C 級</option><option value="D">D 級</option></select></div>
+          </div>
+          <div class="field"><label for="j-setup">Setup／書中樣板</label><input id="j-setup" name="setup" type="text" placeholder="例如 回調交易 / 失敗測試 / Anti / 基準位突破"></div>
+          <div class="form-row">
+            <div class="field"><label for="j-account">賬戶資金（選填）</label><input id="j-account" name="account" type="number" step="any" inputmode="decimal" placeholder="例如 100000"></div>
+            <div class="field"><label for="j-riskpct">每筆風險 %（選填）</label><input id="j-riskpct" name="riskPct" type="number" step="any" inputmode="decimal" placeholder="例如 1" min="0"></div>
+          </div>
+          <div class="form-row">
+            <div class="field"><label for="j-entry">入場價</label><input id="j-entry" name="entry" type="number" step="any" inputmode="decimal" required></div>
+            <div class="field"><label for="j-stop">止蝕價</label><input id="j-stop" name="stop" type="number" step="any" inputmode="decimal" required></div>
+          </div>
+          <div class="field"><label for="j-exit">離場價</label><input id="j-exit" name="exit" type="number" step="any" inputmode="decimal" required></div>
+          <div class="field"><label for="j-followed">有冇跟規則？</label><select id="j-followed" name="followed"><option value="yes">有，跟足計劃</option><option value="no">冇，有違規</option></select></div>
+          <div class="r-preview" id="r-preview">輸入入場、止蝕、離場價後，會自動計算 R multiple；填埋賬戶資金同風險 %，會計埋建議股數。</div>
+          <div class="field"><label for="j-note">一句檢討（下次會點做？）</label><textarea id="j-note" name="note" placeholder="寫低一個具體修正動作"></textarea></div>
+          <button class="btn primary" type="submit">加入日誌</button>
+        </form>
+      </section>
+
+      <section class="section" style="padding-top:8px">
+        <div class="section-head">
+          <div><p class="eyebrow">HISTORY</p><h2>交易紀錄</h2></div>
+        </div>
+        <div id="journal-list"><div class="empty-note">讀取日誌中…</div></div>
+      </section>
+
+      <section class="section">
+        <details>
+          <summary style="cursor:pointer;font-weight:700;font-size:.9rem">備份／匯入進度（換手機時用）</summary>
+          <p class="muted small" style="margin:8px 0">撳「匯出」會將課程進度同交易日誌轉成文字並嘗試複製到剪貼簿；貼落備忘錄保存。要還原就貼返落下面再撳「匯入」。</p>
+          <textarea class="notes-area" id="data-box" placeholder="進度資料會顯示喺度…"></textarea>
+          <div class="hero-actions" style="margin-top:10px">
+            <button class="btn sm" type="button" id="export-data">匯出</button>
+            <button class="btn sm" type="button" id="import-data">匯入</button>
+          </div>
+        </details>
+      </section>
+
+      <section class="section">
+        <div class="notice">
+          <strong>提醒：</strong>作者建議每筆風險少於賬戶 1%（保守），大於 3% 屬極為激進；連續虧損時固定比例會自動縮細倉位。日誌只供學習與覆盤，單一交易結果唔代表策略好壞，至少累積 20 筆同類交易再作判斷。
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <nav class="tabbar" aria-label="主要導覽">
+    <a href="index.html">
+      <svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+      地圖
+    </a>
+    <a href="plan.html">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16v16H4z"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>
+      計劃
+    </a>
+    <a href="journal.html" class="active">
+      <svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+      日誌
+    </a>
+    <a href="library.html">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="M4 9h16M9 9v10"/></svg>
+      設計
+    </a>
+  </nav>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>證券技術分析 學習課程 · v1.0 · 2026-12-19</span>
+      <span><a href="index.html">學習地圖</a> · <a href="plan.html">13 週計劃</a></span>
+    </div>
+  </footer>
+
+  <script src="assets/course.js" defer></script>
+</body>
+</html>
